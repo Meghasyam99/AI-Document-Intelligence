@@ -1,5 +1,5 @@
 import { http } from "./http";
-import { Agent, ModelOption, UploadedDocument } from "../types";
+import { Agent, ChatMessage, ChatSource, ModelOption, UploadedDocument } from "../types";
 
 export const register = async (username: string, password: string, email?: string) => {
   const res = await http.post("/auth/register", { username, password, email });
@@ -68,8 +68,9 @@ type CreateAgentPayload = {
   model: string;
   temperature: number;
   maxTokens: number;
+  topK?: number;
   systemPrompt: string;
-  apiKey: string;
+  apiKey?: string;
   documentIds: number[];
 };
 
@@ -79,8 +80,9 @@ export const createAgent = async (payload: CreateAgentPayload): Promise<Agent> =
     model: payload.model,
     temperature: payload.temperature,
     max_tokens: payload.maxTokens,
+    top_k: payload.topK ?? 4,
     system_prompt: payload.systemPrompt,
-    api_key: payload.apiKey,
+    api_key: payload.apiKey ?? "",
     document_ids: payload.documentIds,
   });
   return res.data;
@@ -89,19 +91,39 @@ export const createAgent = async (payload: CreateAgentPayload): Promise<Agent> =
 type UpdateAgentPayload = Partial<CreateAgentPayload>;
 
 export const updateAgent = async (id: string, payload: UpdateAgentPayload): Promise<Agent> => {
-  const res = await http.patch(`/agents/${id}/`, {
+  const body: Record<string, unknown> = {
     name: payload.name,
     model: payload.model,
     temperature: payload.temperature,
     max_tokens: payload.maxTokens,
+    top_k: payload.topK,
     system_prompt: payload.systemPrompt,
-    api_key: payload.apiKey,
     document_ids: payload.documentIds,
-  });
+  };
+  if (payload.apiKey && payload.apiKey.trim()) {
+    body.api_key = payload.apiKey.trim();
+  }
+  const res = await http.patch(`/agents/${id}/`, body);
   return res.data;
 };
 
-export const sendChat = async (agentId: string, message: string) => {
+export const fetchAgentHistory = async (agentId: string): Promise<ChatMessage[]> => {
+  const res = await http.get(`/agents/${agentId}/history/`);
+  return res.data;
+};
+
+export const clearAgentHistory = async (agentId: string): Promise<void> => {
+  await http.delete(`/agents/${agentId}/history/`);
+};
+
+export type ChatResponse = {
+  answer: string;
+  sources?: ChatSource[];
+  agent_id: string;
+  vectorstore: string;
+};
+
+export const sendChat = async (agentId: string, message: string): Promise<ChatResponse> => {
   const res = await http.post("/chat", { agent_id: agentId, message });
   return res.data;
 };

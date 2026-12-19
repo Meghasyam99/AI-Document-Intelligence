@@ -17,6 +17,7 @@ import { Agent, AgentSettings as AgentSettingsType, ModelOption, UploadedDocumen
 const defaultSettings: AgentSettingsType = {
   temperature: 0.2,
   maxTokens: 512,
+  topK: 4,
   systemPrompt: "You are a helpful assistant that cites the provided files.",
 };
 
@@ -67,11 +68,12 @@ const AgentsPage: React.FC = () => {
     setCurrentAgent(agent);
     setEditName(agent.name);
     setEditModel(agent.model);
-    setEditApiKey(agent.api_key || "");
+    setEditApiKey("");
     setEditDocIds(agent.documents.map((d) => d.id));
     setEditSettings({
       temperature: agent.temperature,
       maxTokens: agent.max_tokens,
+      topK: agent.top_k ?? 4,
       systemPrompt: agent.system_prompt,
     });
     setEditError("");
@@ -89,6 +91,7 @@ const AgentsPage: React.FC = () => {
         apiKey: editApiKey,
         temperature: editSettings.temperature,
         maxTokens: editSettings.maxTokens,
+        topK: editSettings.topK,
         systemPrompt: editSettings.systemPrompt,
         documentIds: editDocIds,
       });
@@ -142,10 +145,17 @@ const AgentsPage: React.FC = () => {
       <div className="card p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-slate-500">Agents</p>
-            <h1 className="text-2xl font-semibold text-slate-900">Manage your agents</h1>
-            <p className="text-sm text-slate-600">View and update your existing agents. CRUD actions will expand here.</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-cyan-300">Agents</p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-50">
+              Manage your <span className="gradient-text">AI agents</span>
+            </h1>
+            <p className="text-sm text-slate-300">
+              Open any agent in chat, update its model or documents, or rebuild its FAISS index.
+            </p>
           </div>
+          <button className="btn-primary" onClick={() => navigate("/create-agent")}>
+            + New Agent
+          </button>
         </div>
         <input
           className="input"
@@ -156,9 +166,9 @@ const AgentsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="card p-6 text-sm text-slate-600">Loading agents...</div>
+        <div className="card p-6 text-sm text-slate-300">Loading agents...</div>
       ) : filtered.length === 0 ? (
-        <div className="card p-6 text-sm text-slate-600">
+        <div className="card p-6 text-sm text-slate-300">
           No agents found. <button className="btn-ghost ml-2" onClick={() => navigate("/create-agent")}>Create one</button>
         </div>
       ) : (
@@ -167,7 +177,7 @@ const AgentsPage: React.FC = () => {
             <AgentCard
               key={agent.id}
               agent={agent}
-              onChat={() => navigate("/workspace")}
+              onChat={(a) => navigate(`/workspace?agent=${a.id}`)}
               onEdit={openEdit}
               onDelete={(a) => {
                 setPendingDelete(a);
@@ -213,11 +223,11 @@ const AgentsPage: React.FC = () => {
       />
 
       {showDelete && pendingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4">
-          <div className="card w-full max-w-md space-y-4 p-5">
-            <h3 className="text-lg font-semibold text-slate-900">Delete agent</h3>
-            <p className="text-sm text-slate-700">
-              Are you sure you want to delete <span className="font-semibold">{pendingDelete.name}</span>? This
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm px-4">
+          <div className="card w-full max-w-md space-y-4 p-5 border-rose-500/30">
+            <h3 className="text-lg font-semibold text-slate-50">Delete agent</h3>
+            <p className="text-sm text-slate-300">
+              Are you sure you want to delete <span className="font-semibold text-white">{pendingDelete.name}</span>? This
               cannot be undone.
             </p>
             <div className="flex justify-end gap-2">
@@ -231,7 +241,7 @@ const AgentsPage: React.FC = () => {
                 Cancel
               </button>
               <button
-                className="btn-primary bg-rose-600 hover:bg-rose-700"
+                className="inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
                 onClick={async () => {
                   if (!pendingDelete) return;
                   try {

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import BrandLogo from "../components/BrandLogo";
 import { register } from "../lib/api";
 import { extractError } from "../lib/errors";
 
@@ -28,57 +29,80 @@ const RegisterPage: React.FC<Props> = ({ onAuthenticated, onSwitch }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 lg:grid lg:grid-cols-2">
-        <div className="card p-8 space-y-4">
-          <p className="text-xs uppercase tracking-[0.25em] text-slate-500">RAG Workbench</p>
-          <h1 className="text-3xl font-semibold text-slate-900">
-            Create your account.<br />
-            <span className="text-accent">Start building agents.</span>
-          </h1>
-          <p className="text-sm text-slate-600">
-            Upload files, pick an LLM, and steer your agent with system prompts. Answers stay tied to your knowledge base.
-          </p>
-          <div className="flex gap-2">
-            <span className="chip">Multi-provider</span>
-            <span className="chip">BYO Keys</span>
-            <span className="chip">FAISS retrieval</span>
+    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-5">
+        <div className="card relative overflow-hidden p-8 lg:col-span-3 flex flex-col justify-between gap-6">
+          <div className="space-y-5">
+            <BrandLogo size="lg" />
+            <h1 className="text-3xl sm:text-4xl font-bold leading-tight text-slate-50">
+              Build specialized agents{" "}
+              <span className="gradient-text">grounded in your docs.</span>
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300">
+              Upload technical docs, research PDFs, or notes. Attach them to custom agents with tailored prompts, temperature, and context depth.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="chip">Multi-provider LLMs</span>
+            <span className="chip">Encrypted BYO Keys</span>
+            <span className="chip">FAISS Vector Search</span>
+            <span className="chip">Source Citations</span>
           </div>
         </div>
 
-        <div className="card p-6 space-y-3">
+        <form
+          className="card p-7 lg:col-span-2 flex flex-col justify-center space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleRegister();
+          }}
+        >
           <div>
-            <h3 className="text-xl font-semibold">Register</h3>
-            <p className="text-sm text-slate-600">Create an account to start building agents.</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-cyan-300">Get Started</p>
+            <h2 className="mt-1 text-2xl font-bold text-slate-50">Create account</h2>
+            <p className="text-sm text-slate-300">Set up your private RAG workspace in seconds.</p>
           </div>
-          <input
-            className="input"
-            placeholder="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <input
-            className="input"
-            type="email"
-            placeholder="Email (optional)"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <input
-            className="input"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {error && <div className="text-sm text-rose-600">{error}</div>}
-          <button className="btn-primary w-full" onClick={handleRegister} disabled={loading}>
-            {loading ? "Please wait..." : "Register & Login"}
+          <label className="space-y-1 text-xs font-medium text-slate-300">
+            Username
+            <input
+              className="input"
+              placeholder="Choose username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
+          </label>
+          <label className="space-y-1 text-xs font-medium text-slate-300">
+            Email (optional)
+            <input
+              className="input"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="space-y-1 text-xs font-medium text-slate-300">
+            Password
+            <input
+              className="input"
+              type="password"
+              placeholder="Create password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {error}
+            </div>
+          )}
+          <button type="submit" className="btn-primary w-full" disabled={loading}>
+            {loading ? "Creating account..." : "Create Account"}
           </button>
-          <button onClick={onSwitch} className="btn-ghost w-full">
-            Have an account? Login
+          <button type="button" onClick={onSwitch} className="btn-ghost w-full">
+            Already registered? Sign in
           </button>
-        </div>
+        </form>
       </div>
     </div>
   );

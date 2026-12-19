@@ -3,34 +3,80 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900;
-    background-image: radial-gradient(circle at 25% 25%, rgba(108, 166, 155, 0.12), transparent 45%),
-      radial-gradient(circle at 80% 20%, rgba(135, 154, 199, 0.12), transparent 42%);
-    font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+    @apply bg-surface-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-white;
+    background-image:
+      radial-gradient(ellipse 75% 45% at 15% 0%, rgba(99, 102, 241, 0.14), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 85% 5%, rgba(6, 182, 212, 0.1), transparent 55%),
+      linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    background-attachment: fixed;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white/80 shadow-lg shadow-slate-900/10 backdrop-blur;
+    @apply rounded-2xl border border-slate-700/80 bg-surface-900/95 shadow-xl shadow-black/40 backdrop-blur-md;
   }
+
   .pill {
-    @apply inline-flex items-center rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-sm text-slate-800;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/20 px-3 py-1 text-xs font-medium text-indigo-100;
   }
+
   .pill-muted {
-    @apply inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-sm text-slate-500;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-slate-600/80 bg-surface-850 px-3 py-1 text-xs font-medium text-slate-200;
   }
+
   .chip {
-    @apply inline-flex items-center rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-xs text-slate-700;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-slate-600/80 bg-surface-850 px-3 py-1 text-xs font-medium text-slate-100;
   }
+
   .input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-inner shadow-slate-900/5 focus:border-accent focus:outline-none;
+    @apply w-full rounded-xl border border-slate-700 bg-surface-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 shadow-inner shadow-black/40 transition focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30;
   }
+
   .btn-primary {
-    @apply rounded-xl bg-gradient-to-r from-accent to-emerald-500 px-4 py-2 font-semibold text-white shadow-md shadow-accent/40 transition hover:shadow-lg hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-950/50 transition duration-150 hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50;
   }
+
   .btn-ghost {
-    @apply rounded-xl border border-slate-200 bg-white px-4 py-2 text-slate-800 shadow-sm transition hover:border-accent hover:text-accent;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-surface-850 px-4 py-2 text-sm font-medium text-slate-100 transition hover:border-indigo-400/60 hover:bg-surface-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50;
   }
+
+  .gradient-text {
+    @apply text-cyan-300;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.7);
 }

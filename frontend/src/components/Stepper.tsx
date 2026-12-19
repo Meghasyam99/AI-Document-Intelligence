@@ -7,28 +7,37 @@ type Props = {
 
 const Stepper: React.FC<Props> = ({ step, labels }) => {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3 pt-2">
       <div
-        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${
-          step >= 1 ? "bg-accent text-white" : "bg-slate-200 text-slate-600"
+        className={`flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs font-bold ${
+          step >= 1
+            ? "bg-indigo-600 text-white shadow-md shadow-indigo-950/50"
+            : "bg-surface-800 text-slate-300"
         }`}
       >
-        1
+        01
       </div>
-      <div className={`h-0.5 w-10 ${step >= 2 ? "bg-accent" : "bg-slate-200"}`} aria-hidden="true" />
       <div
-        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ${
-          step >= 2 ? "bg-accent text-white" : "border border-accent text-accent"
+        className={`h-0.5 w-10 rounded-full ${
+          step >= 2 ? "bg-indigo-500" : "bg-slate-700"
+        }`}
+        aria-hidden="true"
+      />
+      <div
+        className={`flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs font-bold ${
+          step >= 2
+            ? "bg-indigo-600 text-white shadow-md shadow-indigo-950/50"
+            : "border border-indigo-400/60 bg-indigo-500/15 text-indigo-200"
         }`}
       >
-        2
+        02
       </div>
-      <div className="text-xs text-slate-600">
-        <span className={step === 1 ? "font-semibold text-slate-900" : ""}>{labels[0]}</span>
-        <span className="mx-2 text-slate-400">|</span>
-        <span className={step === 2 ? "font-semibold text-slate-900" : ""}>{labels[1]}</span>
+      <div className="text-xs text-slate-300">
+        <span className={step === 1 ? "font-semibold text-white" : ""}>{labels[0]}</span>
+        <span className="mx-2 text-slate-500">/</span>
+        <span className={step === 2 ? "font-semibold text-white" : ""}>{labels[1]}</span>
       </div>
-      <div className="ml-auto text-xs text-slate-500">Step {step} of 2</div>
+      <div className="ml-auto font-mono text-xs text-cyan-300/80">STEP {step} OF 2</div>
     </div>
   );
 };

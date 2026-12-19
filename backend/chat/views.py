@@ -9,16 +9,25 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .langchain_utils import build_qa_chain, build_vectorstore, model_catalog
-from .models import Agent, UploadedDocument
+from .langchain_utils import (
+    answer_with_sources,
+    build_vectorstore,
+    get_default_api_key,
+    infer_provider,
+    invalidate_vectorstore_cache,
+    model_catalog,
+)
+from .models import Agent, ChatMessage, UploadedDocument
 from .serializers import (
     AgentCreateSerializer,
     AgentSerializer,
     AgentUpdateSerializer,
+    ChatMessageSerializer,
     ChatRequestSerializer,
     RegisterSerializer,
     UploadedDocumentSerializer,
@@ -93,16 +102,20 @@ class AgentViewSet(viewsets.ModelViewSet):
         docs = list(
             UploadedDocument.objects.filter(id__in=serializer.validated_data["document_ids"], owner=request.user)
         )
-        agent = Agent.objects.create(
+        agent = Agent(
             owner=request.user,
             name=serializer.validated_data["name"],
             model=serializer.validated_data["model"],
             temperature=serializer.validated_data["temperature"],
             max_tokens=serializer.validated_data["max_tokens"],
+            top_k=serializer.validated_data.get("top_k", 4),
             system_prompt=serializer.validated_data.get("system_prompt", ""),
-            api_key=serializer.validated_data["api_key"],
             store_path="",  # set after vectorstore build
         )
+        raw_key = serializer.validated_data.get("api_key", "").strip()
+        if raw_key:
+            agent.set_api_key(raw_key)
+        agent.save()
         agent.documents.set(docs)
         file_paths = [Path(doc.file.path) for doc in docs]
         _, store_path = build_vectorstore(file_paths, user_id=request.user.id, agent_id=agent.id)
@@ -126,10 +139,12 @@ class AgentViewSet(viewsets.ModelViewSet):
             agent.temperature = data["temperature"]
         if "max_tokens" in data:
             agent.max_tokens = data["max_tokens"]
+        if "top_k" in data:
+            agent.top_k = data["top_k"]
         if "system_prompt" in data:
             agent.system_prompt = data["system_prompt"]
-        if "api_key" in data:
-            agent.api_key = data["api_key"]
+        if "api_key" in data and data["api_key"].strip():
+            agent.set_api_key(data["api_key"])
 
         if "document_ids" in data:
             docs = list(UploadedDocument.objects.filter(id__in=data["document_ids"], owner=request.user))
@@ -182,17 +197,46 @@ class AgentViewSet(viewsets.ModelViewSet):
         agent.save(update_fields=["store_path"])
         return Response(AgentSerializer(agent).data)
 
+    @action(detail=True, methods=["get", "delete"])
+    def history(self, request, pk=None):
+        """Fetch or clear persisted chat history for an agent."""
+        agent = self.get_object()
+        qs = ChatMessage.objects.filter(owner=request.user, agent=agent)
+        if request.method == "DELETE":
+            qs.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(ChatMessageSerializer(qs, many=True).data)
+
     @staticmethod
     def _safe_remove_store(path_str: str):
         if not path_str:
             return
         path = Path(path_str)
+        invalidate_vectorstore_cache(path)
         if path.exists() and path.is_dir():
             shutil.rmtree(path, ignore_errors=True)
 
 
+class DefaultKeyChatThrottle(UserRateThrottle):
+    """Rate-limit chat requests that rely on the server's default API key."""
+
+    scope = "chat_default_key"
+
+    def allow_request(self, request, view):
+        data = request.data if isinstance(request.data, dict) else {}
+        if (data.get("api_key") or "").strip():
+            return True
+        agent_id = data.get("agent_id")
+        if agent_id and request.user and request.user.is_authenticated:
+            agent = Agent.objects.filter(id=agent_id, owner=request.user).only("api_key").first()
+            if agent and agent.get_api_key():
+                return True
+        return super().allow_request(request, view)
+
+
 class ChatView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [DefaultKeyChatThrottle]
 
     def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)
@@ -201,31 +245,63 @@ class ChatView(APIView):
 
         agent = get_object_or_404(Agent, id=data["agent_id"], owner=request.user)
         provided_key = data.get("api_key")
-        api_key = provided_key or agent.api_key
-        if not api_key:
-            return Response({"detail": "Agent is missing an API key."}, status=status.HTTP_400_BAD_REQUEST)
+        api_key = provided_key or agent.get_api_key() or get_default_api_key(agent.model)
+        if not api_key and infer_provider(agent.model) != "ollama":
+            return Response(
+                {"detail": "Agent is missing an API key and no site default key is configured for this model."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if not agent.store_path:
             return Response({"detail": "Agent has no vectorstore."}, status=status.HTTP_400_BAD_REQUEST)
         # optionally persist a newly provided key
-        if provided_key and provided_key != agent.api_key:
-            agent.api_key = provided_key
+        if provided_key and provided_key != agent.get_api_key():
+            agent.set_api_key(provided_key)
             agent.save(update_fields=["api_key"])
 
-        qa_chain = build_qa_chain(
-            model=agent.model,
-            api_key=api_key,
-            temperature=agent.temperature,
-            max_tokens=agent.max_tokens,
-            store_path=Path(agent.store_path),
-            system_prompt=agent.system_prompt,
+        recent_messages = list(
+            ChatMessage.objects.filter(owner=request.user, agent=agent).order_by("-created_at", "-id")[:10]
         )
+        history_pairs = [(m.role, m.content) for m in reversed(recent_messages)]
 
         try:
-            answer = qa_chain.invoke({"query": data["message"]})
+            answer, sources = answer_with_sources(
+                model=agent.model,
+                api_key=api_key,
+                temperature=agent.temperature,
+                max_tokens=agent.max_tokens,
+                store_path=Path(agent.store_path),
+                system_prompt=agent.system_prompt,
+                query=data["message"],
+                top_k=agent.top_k,
+                history=history_pairs,
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        return Response({"answer": answer, "agent_id": str(agent.id), "vectorstore": agent.store_path})
+        ChatMessage.objects.create(
+            owner=request.user,
+            agent=agent,
+            role="user",
+            content=data["message"],
+        )
+        ChatMessage.objects.create(
+            owner=request.user,
+            agent=agent,
+            role="assistant",
+            content=answer,
+            sources=sources,
+        )
+
+        return Response(
+            {
+                "answer": answer,
+                "sources": sources,
+                "agent_id": str(agent.id),
+                "vectorstore": agent.store_path,
+            }
+        )
 
 
 class ModelListView(APIView):

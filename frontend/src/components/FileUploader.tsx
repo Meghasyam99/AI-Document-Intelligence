@@ -68,15 +68,15 @@ const FileUploader: React.FC<Props> = ({ documents, onUploaded, onRefresh, onDel
     <div className="card p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Knowledge Base</p>
-          <p className="text-sm text-slate-600">PDF, TXT, DOCX are supported. Multi-select enabled.</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300">Knowledge Base</p>
+          <p className="text-sm text-slate-300">PDF, TXT, MD, DOCX supported. Multi-select enabled.</p>
         </div>
         <span className="pill">{documents.length} file{documents.length === 1 ? "" : "s"}</span>
       </div>
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.txt,.doc,.docx"
+        accept=".pdf,.txt,.md,.doc,.docx"
         multiple
         onChange={handleUpload}
         style={{ display: "none" }}
@@ -91,26 +91,26 @@ const FileUploader: React.FC<Props> = ({ documents, onUploaded, onRefresh, onDel
           </button>
         )}
       </div>
-      {error && <span className="text-sm text-rose-600">{error}</span>}
-      {success && <span className="text-sm text-slate-600">{success}</span>}
-      <div>
-        <p className="text-sm font-semibold text-slate-800">Uploaded</p>
+      {error && <span className="block text-sm text-rose-300">{error}</span>}
+      {success && <span className="block text-sm text-emerald-300">{success}</span>}
+      <div className="space-y-2">
+        <p className="text-sm font-semibold text-slate-200">Uploaded</p>
         {documents.length === 0 ? (
-          <p className="text-sm text-slate-500">No files yet.</p>
+          <p className="text-sm text-slate-300">No files yet.</p>
         ) : (
           <ul className="space-y-2">
             {documents.map((doc) => (
               <li
                 key={doc.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2"
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-surface-950/70 px-3.5 py-2.5"
               >
                 <div className="flex-1 overflow-hidden">
-                  <span className="block truncate text-sm font-medium text-slate-800">{doc.name}</span>
-                  <span className="text-xs text-slate-500">#{doc.id}</span>
+                  <span className="block truncate text-sm font-medium text-slate-100">{doc.name}</span>
+                  <span className="font-mono text-[11px] text-slate-300">ID #{doc.id}</span>
                 </div>
                 {onDeleted && (
                   <button
-                    className="btn-ghost shrink-0"
+                    className="btn-ghost shrink-0 px-3 py-1.5 text-xs text-rose-300 hover:border-rose-400/50"
                     onClick={() => handleDelete(doc.id)}
                     disabled={deletingId === doc.id}
                   >

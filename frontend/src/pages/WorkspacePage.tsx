@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import ChatWindow from "../components/ChatWindow";
-import { fetchAgents, fetchModels, fetchMe, sendChat } from "../lib/api";
+import {
+  clearAgentHistory,
+  fetchAgentHistory,
+  fetchAgents,
+  fetchModels,
+  fetchMe,
+  sendChat,
+} from "../lib/api";
 import { setAuthToken } from "../lib/http";
-import { Agent, ModelOption } from "../types";
+import { Agent, ChatMessage, ModelOption } from "../types";
 
 type Props = {
   token: string;
@@ -10,10 +18,13 @@ type Props = {
 };
 
 const WorkspacePage: React.FC<Props> = ({ token, onLogout }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
   const [models, setModels] = useState<ModelOption[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [currentAgent, setCurrentAgent] = useState<Agent | null>(null);
+  const [history, setHistory] = useState<ChatMessage[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
     setAuthToken(token);
@@ -23,7 +34,9 @@ const WorkspacePage: React.FC<Props> = ({ token, onLogout }) => {
         const [modelList, agentList] = await Promise.all([fetchModels(), fetchAgents()]);
         setModels(modelList);
         setAgents(agentList);
-        setCurrentAgent(agentList[0] || null);
+        const requestedId = searchParams.get("agent");
+        const matched = requestedId ? agentList.find((a) => a.id === requestedId) : undefined;
+        setCurrentAgent(matched || agentList[0] || null);
       } catch (err) {
         console.error(err);
         onLogout();
@@ -34,67 +47,110 @@ const WorkspacePage: React.FC<Props> = ({ token, onLogout }) => {
     bootstrap();
   }, [token, onLogout]);
 
+  useEffect(() => {
+    if (!currentAgent) {
+      setHistory([]);
+      return;
+    }
+    let cancelled = false;
+    const loadHistory = async () => {
+      setLoadingHistory(true);
+      try {
+        const items = await fetchAgentHistory(currentAgent.id);
+        if (!cancelled) setHistory(items);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) setHistory([]);
+      } finally {
+        if (!cancelled) setLoadingHistory(false);
+      }
+    };
+    loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentAgent?.id]);
+
   const handleSend = async (message: string) => {
     if (!currentAgent) {
       throw new Error("Create/select an agent first.");
     }
     const res = await sendChat(currentAgent.id, message);
-    return res.answer;
+    return { answer: res.answer, sources: res.sources };
+  };
+
+  const handleClearHistory = async () => {
+    if (!currentAgent) return;
+    await clearAgentHistory(currentAgent.id);
+    setHistory([]);
   };
 
   if (loadingBootstrap) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="card px-6 py-4 text-sm text-slate-700">Loading workspace...</div>
+      <div className="min-h-[70vh] flex items-center justify-center">
+        <div className="card px-6 py-4 text-sm text-slate-300">Loading workspace...</div>
       </div>
     );
   }
 
   return (
-    <>
-      <div className="min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-6 space-y-6">
-          <div className="card p-4 md:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs uppercase tracking-[0.25em] text-slate-500">Chat</p>
-                <h1 className="text-3xl font-semibold text-slate-900">Chat with your agent</h1>
-                <p className="text-sm text-slate-600">Select an agent and start chatting.</p>
-              </div>
-              <div className="flex gap-2">
-                <select
-                  className="input"
-                  value={currentAgent?.id || ""}
-                  onChange={(e) => {
-                    const selected = agents.find((a) => a.id === e.target.value);
-                    setCurrentAgent(selected || null);
-                  }}
-                >
-                  <option value="">Select agent</option>
-                  {agents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+    <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
+      <div className="card p-5 md:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-cyan-300">
+              Interactive Workspace
+            </p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-slate-50">
+              Chat with your <span className="gradient-text">knowledge agent</span>
+            </h1>
+            <p className="text-sm text-slate-300">
+              Select an agent to ask grounded questions with multi-turn memory and page citations.
+            </p>
           </div>
-
-          <ChatWindow
-            onSend={handleSend}
-            modelLabel={
-              currentAgent ? models.find((m) => m.id === currentAgent.model)?.label || currentAgent.model : ""
-            }
-            docCount={currentAgent ? currentAgent.documents.length : 0}
-            systemPrompt={currentAgent ? currentAgent.system_prompt : ""}
-            temperature={currentAgent ? currentAgent.temperature : 0.2}
-            agentReady={!!currentAgent}
-            agentError={!currentAgent ? "Create/select an agent first." : ""}
-          />
+          <div className="w-full sm:w-64">
+            <label className="block font-mono text-[10px] uppercase tracking-widest text-slate-300 mb-1">
+              Active Agent
+            </label>
+            <select
+              className="input"
+              value={currentAgent?.id || ""}
+              onChange={(e) => {
+                const selected = agents.find((a) => a.id === e.target.value) || null;
+                setCurrentAgent(selected);
+                if (selected) {
+                  setSearchParams({ agent: selected.id });
+                } else {
+                  setSearchParams({});
+                }
+              }}
+            >
+              <option value="">Select agent</option>
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
-    </>
+
+      <ChatWindow
+        onSend={handleSend}
+        initialMessages={history}
+        loadingHistory={loadingHistory}
+        onClearHistory={handleClearHistory}
+        modelLabel={
+          currentAgent ? models.find((m) => m.id === currentAgent.model)?.label || currentAgent.model : ""
+        }
+        docCount={currentAgent ? currentAgent.documents.length : 0}
+        systemPrompt={currentAgent ? currentAgent.system_prompt : ""}
+        temperature={currentAgent ? currentAgent.temperature : 0.2}
+        agentReady={!!currentAgent}
+        agentError={!currentAgent ? "Create/select an agent first." : ""}
+      />
+    </div>
   );
 };
 

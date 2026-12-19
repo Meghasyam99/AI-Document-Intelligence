@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import BrandLogo from "../components/BrandLogo";
 import { login } from "../lib/api";
 import { extractError } from "../lib/errors";
 
@@ -27,50 +28,79 @@ const LoginPage: React.FC<Props> = ({ onAuthenticated, onSwitch }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 lg:grid lg:grid-cols-2">
-        <div className="card p-8 space-y-4">
-          <p className="text-xs uppercase tracking-[0.25em] text-slate-500">RAG Workbench</p>
-          <h1 className="text-3xl font-semibold text-slate-900">
-            Welcome back.<br />
-            <span className="text-accent">Sign in to continue.</span>
-          </h1>
-          <p className="text-sm text-slate-600">
-            Create and reuse agents with isolated knowledge bases. Upload files, pick an LLM, and start chatting securely.
-          </p>
-          <div className="flex gap-2">
-            <span className="chip">Multi-provider</span>
-            <span className="chip">BYO Keys</span>
-            <span className="chip">FAISS retrieval</span>
+    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-5">
+        <div className="card relative overflow-hidden p-8 lg:col-span-3 flex flex-col justify-between gap-6">
+          <div className="space-y-5">
+            <BrandLogo size="lg" />
+            <h1 className="text-3xl sm:text-4xl font-bold leading-tight text-slate-50">
+              Precision retrieval for{" "}
+              <span className="gradient-text">every model you trust.</span>
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300">
+              Assemble isolated FAISS knowledge bases, tune retrieval depth, and chat across Gemini, OpenAI, Anthropic, Groq, and local Ollama models with verifiable page-level citations.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-800 bg-surface-950/70 p-3">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-cyan-300">Retrieval</div>
+              <div className="mt-1 text-xs text-slate-300">Page-cited PDF, DOCX & Markdown indexing</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-surface-950/70 p-3">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-indigo-300">Security</div>
+              <div className="mt-1 text-xs text-slate-300">Encrypted per-agent keys & isolated stores</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-surface-950/70 p-3">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-amber-300">Memory</div>
+              <div className="mt-1 text-xs text-slate-300">Multi-turn context with saved threads</div>
+            </div>
           </div>
         </div>
 
-        <div className="card p-6 space-y-3">
+        <form
+          className="card p-7 lg:col-span-2 flex flex-col justify-center space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleLogin();
+          }}
+        >
           <div>
-            <h3 className="text-xl font-semibold">Login</h3>
-            <p className="text-sm text-slate-600">Sign in with your credentials to manage agents.</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-cyan-300">Workspace Access</p>
+            <h2 className="mt-1 text-2xl font-bold text-slate-50">Sign in</h2>
+            <p className="text-sm text-slate-300">Enter your credentials to launch your agents.</p>
           </div>
-          <input
-            className="input"
-            placeholder="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <input
-            className="input"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          {error && <div className="text-sm text-rose-600">{error}</div>}
-          <button className="btn-primary w-full" onClick={handleLogin} disabled={loading}>
-            {loading ? "Please wait..." : "Login"}
+          <label className="space-y-1 text-xs font-medium text-slate-300">
+            Username
+            <input
+              className="input"
+              placeholder="Enter username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
+          </label>
+          <label className="space-y-1 text-xs font-medium text-slate-300">
+            Password
+            <input
+              className="input"
+              type="password"
+              placeholder="Enter password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {error}
+            </div>
+          )}
+          <button type="submit" className="btn-primary w-full" disabled={loading}>
+            {loading ? "Signing in..." : "Sign in to Studio"}
           </button>
-          <button onClick={onSwitch} className="btn-ghost w-full">
-            Need an account? Register
+          <button type="button" onClick={onSwitch} className="btn-ghost w-full">
+            New here? Create an account
           </button>
-        </div>
+        </form>
       </div>
     </div>
   );

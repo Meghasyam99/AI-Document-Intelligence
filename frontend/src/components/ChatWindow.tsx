@@ -1,8 +1,17 @@
-import React, { useState } from "react";
-import { ChatMessage } from "../types";
+import React, { useEffect, useRef, useState } from "react";
+import { ChatMessage, ChatSource } from "../types";
+import MarkdownText from "./MarkdownText";
+
+type SendResult = {
+  answer: string;
+  sources?: ChatSource[];
+};
 
 type Props = {
-  onSend: (message: string) => Promise<string>;
+  onSend: (message: string) => Promise<SendResult>;
+  initialMessages?: ChatMessage[];
+  loadingHistory?: boolean;
+  onClearHistory?: () => Promise<void>;
   modelLabel?: string;
   docCount: number;
   systemPrompt: string;
@@ -16,6 +25,9 @@ type Props = {
 
 const ChatWindow: React.FC<Props> = ({
   onSend,
+  initialMessages = [],
+  loadingHistory = false,
+  onClearHistory,
   modelLabel,
   docCount,
   systemPrompt,
@@ -26,12 +38,27 @@ const ChatWindow: React.FC<Props> = ({
   agentError,
   onCreateAgent,
 }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [expandedSources, setExpandedSources] = useState<Record<number, boolean>>({});
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMessages(initialMessages);
+    setExpandedSources({});
+  }, [initialMessages]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, loading]);
 
   const handleSend = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || loading) return;
     if (!agentReady) {
       setMessages((prev) => [
         ...prev,
@@ -44,8 +71,11 @@ const ChatWindow: React.FC<Props> = ({
     setInput("");
     setLoading(true);
     try {
-      const answer = await onSend(message);
-      setMessages((prev) => [...prev, { role: "assistant", content: answer }]);
+      const result = await onSend(message);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: result.answer, sources: result.sources || [] },
+      ]);
     } catch (err: any) {
       setMessages((prev) => [
         ...prev,
@@ -59,30 +89,67 @@ const ChatWindow: React.FC<Props> = ({
     }
   };
 
+  const handleClear = async () => {
+    if (!onClearHistory || clearing) return;
+    setClearing(true);
+    try {
+      await onClearHistory();
+      setMessages([]);
+      setExpandedSources({});
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const handleCopyMessage = async (idx: number, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 1500);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
   return (
-    <div className="card p-4 md:p-6 flex flex-col min-h-[60vh] gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="card p-4 md:p-6 flex flex-col min-h-[65vh] gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Conversational RAG</p>
-          <h3 className="text-xl font-semibold">Chat</h3>
-          <p className="text-sm text-slate-600">
-            {(systemPrompt || "You are a helpful assistant.")} · temp {temperature.toFixed(1)} ·{" "}
-            {docCount} {docCount === 1 ? "file" : "files"}
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-indigo-300">
+            Conversational RAG
+          </p>
+          <h3 className="text-xl font-semibold text-slate-50">Session Console</h3>
+          <p className="text-xs sm:text-sm text-slate-300">
+            {systemPrompt || "You are a helpful assistant."} · temp{" "}
+            <span className="font-mono text-slate-100">{temperature.toFixed(1)}</span> ·{" "}
+            <span className="font-mono text-slate-100">{docCount}</span>{" "}
+            {docCount === 1 ? "file" : "files"}
           </p>
         </div>
-        <div className="pill">
-          {agentReady ? "Agent ready" : "Create agent to start"}
-          {modelLabel ? ` · ${modelLabel}` : ""}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="pill">
+            <span className={`h-2 w-2 rounded-full ${agentReady ? "bg-emerald-400" : "bg-amber-400"}`} />
+            <span>{agentReady ? "Agent ready" : "Select agent"}</span>
+            {modelLabel ? <span className="font-mono text-indigo-200">· {modelLabel}</span> : null}
+          </div>
+          {agentReady && onClearHistory && messages.length > 0 && (
+            <button
+              type="button"
+              className="btn-ghost px-3 py-1.5 text-xs"
+              onClick={handleClear}
+              disabled={clearing || loading}
+            >
+              {clearing ? "Clearing..." : "Clear chat"}
+            </button>
+          )}
         </div>
       </div>
 
       {!agentReady && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3">
-          <div className="text-sm font-semibold text-slate-800">No agent selected</div>
-          <div className="text-sm text-slate-600">
-            Please select an agent to start chatting.
-          </div>
-          {agentError && <div className="text-sm text-rose-600">{agentError}</div>}
+        <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-amber-400/40 bg-amber-500/10 px-4 py-3">
+          <div className="text-sm font-semibold text-amber-200">No agent selected</div>
+          <div className="text-sm text-slate-300">Please select an agent to start chatting.</div>
+          {agentError && <div className="text-sm text-rose-300">{agentError}</div>}
           {onCreateAgent && (
             <div className="flex flex-wrap gap-2">
               <button className="btn-primary" onClick={onCreateAgent} disabled={creatingAgent}>
@@ -93,39 +160,106 @@ const ChatWindow: React.FC<Props> = ({
         </div>
       )}
       {agentReady && agentStatus && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
           {agentStatus}
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto space-y-3 rounded-xl border border-slate-100 bg-white/70 p-3 shadow-inner">
-        {messages.length === 0 ? (
-          <div className="text-center text-sm text-slate-500">
-            Drop in your files and start asking questions. We’ll ground answers in your knowledge base.
+      <div
+        ref={scrollRef}
+        className="flex-1 max-h-[55vh] overflow-y-auto space-y-3 rounded-xl border border-slate-800/90 bg-surface-950/65 p-4 shadow-inner"
+      >
+        {loadingHistory ? (
+          <div className="text-center text-sm text-slate-300 py-8">Loading chat history...</div>
+        ) : messages.length === 0 ? (
+          <div className="text-center text-sm text-slate-300 py-10 max-w-md mx-auto space-y-2">
+            <div className="font-display text-base font-medium text-slate-100">
+              Ready to query your knowledge base
+            </div>
+            <p className="text-xs text-slate-300">
+              Ask a question below. Answers are grounded in your attached documents with page citations.
+            </p>
           </div>
         ) : (
           messages.map((msg, idx) => (
             <div
-              key={idx}
-              className={`max-w-[85%] rounded-2xl border px-3 py-2 text-sm shadow-sm ${
+              key={msg.id ?? idx}
+              className={`max-w-[85%] rounded-2xl border px-4 py-3 text-sm shadow-md ${
                 msg.role === "user"
-                  ? "ml-auto border-accent/30 bg-gradient-to-r from-accent-soft to-white text-slate-900"
-                  : "border-slate-100 bg-white text-slate-800"
+                  ? "ml-auto border-indigo-400/40 bg-indigo-950/75 text-slate-50"
+                  : "border-slate-700/80 bg-surface-900 text-slate-100"
               }`}
             >
-              <div className="text-[11px] uppercase tracking-wide text-accent mb-1">
-                {msg.role === "user" ? "You" : "Assistant"}
+              <div className="flex items-center justify-between gap-3 mb-1.5">
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-widest font-semibold ${
+                    msg.role === "user" ? "text-cyan-300" : "text-indigo-300"
+                  }`}
+                >
+                  {msg.role === "user" ? "You" : "AstraRAG"}
+                </span>
+                {msg.role === "assistant" && (
+                  <button
+                    type="button"
+                    className="font-mono text-[11px] text-slate-300 hover:text-cyan-300"
+                    onClick={() => handleCopyMessage(idx, msg.content)}
+                  >
+                    {copiedIdx === idx ? "Copied" : "Copy"}
+                  </button>
+                )}
               </div>
-              <div className="leading-relaxed">{msg.content}</div>
+
+              {msg.role === "assistant" ? (
+                <MarkdownText content={msg.content} />
+              ) : (
+                <div className="leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+              )}
+
+              {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
+                <div className="mt-3 border-t border-slate-800 pt-2">
+                  <button
+                    type="button"
+                    className="font-mono text-xs font-medium text-cyan-300 hover:text-cyan-200 hover:underline"
+                    onClick={() =>
+                      setExpandedSources((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                    }
+                  >
+                    {expandedSources[idx]
+                      ? `▾ Hide sources (${msg.sources.length})`
+                      : `▸ View sources (${msg.sources.length})`}
+                  </button>
+                  {expandedSources[idx] && (
+                    <div className="mt-2 space-y-2">
+                      {msg.sources.map((src, sIdx) => (
+                        <div
+                          key={sIdx}
+                          className="rounded-lg border border-slate-800 bg-surface-950/90 px-3 py-2 text-xs text-slate-300"
+                        >
+                          <div className="font-mono font-semibold text-amber-300">
+                            {src.source}
+                            {src.page ? ` · p. ${src.page}` : ""}
+                          </div>
+                          <div className="text-slate-200 mt-1 leading-relaxed">{src.snippet}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ))
+        )}
+        {loading && (
+          <div className="max-w-[65%] rounded-2xl border border-indigo-400/20 bg-surface-900/90 px-4 py-3 text-sm text-cyan-200 shadow-sm">
+            Searching vectorstore & synthesizing answer...
+          </div>
         )}
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           className="input sm:flex-1"
-          placeholder="Ask a question..."
+          placeholder="Ask anything about your documents..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={!agentReady}

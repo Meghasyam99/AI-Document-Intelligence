@@ -99,9 +99,9 @@ const AppRoutes: React.FC<{
         element={
           <ProtectedRoute token={token}>
             <Shell
-              active="agents"
+              active="workspace"
               username={username}
-              onNavigate={(key) => navigate(`/${key === "create-agent" ? "create-agent" : key}`)}
+              onNavigate={(key) => navigate(`/${key}`)}
               onLogout={onLogout}
             >
               <WorkspacePage token={token!} onLogout={onLogout} />
@@ -174,7 +174,7 @@ const App: React.FC = () => {
 
 export default App;
 
-type NavKey = "create-agent" | "agents" | "documents";
+type NavKey = "workspace" | "create-agent" | "agents" | "documents";
 
 const Shell: React.FC<{
   active: NavKey;
@@ -184,9 +184,9 @@ const Shell: React.FC<{
   children: React.ReactNode;
 }> = ({ active, onNavigate, onLogout, username, children }) => {
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen">
       <Navbar active={active} onNavigate={onNavigate} onLogout={onLogout} username={username} />
-      <main className="bg-slate-50">{children}</main>
+      <main>{children}</main>
     </div>
   );
 };
