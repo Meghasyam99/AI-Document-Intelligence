@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").trim().replace(/\/+$/, "");
+
 export const http = axios.create({
-  baseURL: "/api",
+  baseURL: API_BASE_URL,
 });
 
 export const setAuthToken = (token?: string) => {
@@ -25,7 +27,7 @@ http.interceptors.response.use(
         if (!refreshPromise) {
           refreshPromise = axios
             .post(
-              "/api/auth/refresh",
+              `${API_BASE_URL}/auth/refresh`,
               { refresh },
               {
                 headers: { "Content-Type": "application/json" },
