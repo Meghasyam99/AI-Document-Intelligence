@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -317,3 +318,73 @@ class LoginView(TokenObtainPairView):
 
 class RefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
+
+
+DEMO_SAMPLE_DOC_CONTENT = b"""PrepDoc AI - Fresher Interview & Architecture Guide
+
+1. How This RAG Application Works
+PrepDoc AI is a Retrieval-Augmented Generation (RAG) web application built with Django REST Framework, LangChain, FAISS, and React (TypeScript + Tailwind CSS).
+- Document Ingestion: Users upload PDF, DOCX, TXT, or Markdown files. Text is split into overlapping chunks with RecursiveCharacterTextSplitter.
+- Vector Indexing: Chunks are embedded with SentenceTransformers (all-MiniLM-L6-v2) and stored in an isolated per-agent FAISS vector store.
+- Grounded Retrieval: When a user asks a question, the top-k most relevant chunks are retrieved and passed to the selected LLM (Gemini, OpenAI, Anthropic, Groq, HuggingFace, or Ollama) along with conversation history.
+- Source Citations: Every answer includes the exact source filename, page number (for PDFs), and text snippet so users can verify the response.
+
+2. Key Fresher Interview Talking Points
+- Security: User-supplied API keys are encrypted at rest using Fernet derived from Django's SECRET_KEY, and never returned in API responses.
+- Site Default Key + Rate Limiting: Visitors can try the app immediately using a server-side default API key stored in backend/.env, protected by DRF per-user rate throttling.
+- Data Isolation: Every document, agent, vector store, and chat history is strictly scoped to its authenticated owner.
+"""
+
+
+class DemoLoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        user, created = User.objects.get_or_create(
+            username="demo_reviewer",
+            defaults={"email": "demo@prepdoc.ai"},
+        )
+        if created:
+            user.set_unusable_password()
+            user.save()
+
+        doc = UploadedDocument.objects.filter(owner=user).first()
+        if not doc:
+            doc = UploadedDocument.objects.create(
+                owner=user,
+                name="Fresher_Interview_Prep_Guide.txt",
+                file=ContentFile(DEMO_SAMPLE_DOC_CONTENT, name="Fresher_Interview_Prep_Guide.txt"),
+            )
+
+        agent = Agent.objects.filter(owner=user).first()
+        if not agent:
+            agent = Agent.objects.create(
+                owner=user,
+                name="Interview Prep Assistant",
+                model="gemini-3.5-flash-lite",
+                temperature=0.2,
+                max_tokens=512,
+                top_k=4,
+                system_prompt=(
+                    "You are an interview and study copilot for freshers. "
+                    "Answer clearly using the uploaded documents and cite the relevant points."
+                ),
+                store_path="",
+            )
+            agent.documents.set([doc])
+            _, store_path = build_vectorstore(
+                [Path(doc.file.path)], user_id=user.id, agent_id=agent.id
+            )
+            agent.store_path = str(store_path)
+            agent.save(update_fields=["store_path"])
+
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "user": {"id": user.id, "username": user.username, "email": user.email},
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "demo_agent_id": str(agent.id),
+            },
+            status=status.HTTP_200_OK,
+        )

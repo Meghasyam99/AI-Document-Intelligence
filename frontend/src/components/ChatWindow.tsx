@@ -12,6 +12,7 @@ type Props = {
   initialMessages?: ChatMessage[];
   loadingHistory?: boolean;
   onClearHistory?: () => Promise<void>;
+  agentName?: string;
   modelLabel?: string;
   docCount: number;
   systemPrompt: string;
@@ -28,6 +29,7 @@ const ChatWindow: React.FC<Props> = ({
   initialMessages = [],
   loadingHistory = false,
   onClearHistory,
+  agentName,
   modelLabel,
   docCount,
   systemPrompt,
@@ -196,7 +198,7 @@ const ChatWindow: React.FC<Props> = ({
                     msg.role === "user" ? "text-cyan-300" : "text-indigo-300"
                   }`}
                 >
-                  {msg.role === "user" ? "You" : "AstraRAG"}
+                  {msg.role === "user" ? "You" : agentName || "PrepDoc AI"}
                 </span>
                 {msg.role === "assistant" && (
                   <button

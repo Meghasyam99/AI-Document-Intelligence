@@ -141,6 +141,7 @@ const WorkspacePage: React.FC<Props> = ({ token, onLogout }) => {
         initialMessages={history}
         loadingHistory={loadingHistory}
         onClearHistory={handleClearHistory}
+        agentName={currentAgent?.name}
         modelLabel={
           currentAgent ? models.find((m) => m.id === currentAgent.model)?.label || currentAgent.model : ""
         }

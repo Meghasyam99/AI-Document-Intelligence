@@ -199,3 +199,14 @@ class ChatWorkbenchTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.json()["answer"], "Default key answer")
         self.assertEqual(mock_answer.call_args.kwargs["api_key"], "server-gemini-secret")
+
+    @patch("chat.views.build_vectorstore", return_value=(None, "/tmp/demo-store"))
+    def test_demo_login_provisions_sample_doc_and_agent(self, _mock_vs):
+        self.client.force_authenticate(user=None)
+        res = self.client.post("/api/auth/demo")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        data = res.json()
+        self.assertIn("access", data)
+        self.assertIn("demo_agent_id", data)
+        self.assertEqual(data["user"]["username"], "demo_reviewer")
+        self.assertTrue(Agent.objects.filter(id=data["demo_agent_id"]).exists())

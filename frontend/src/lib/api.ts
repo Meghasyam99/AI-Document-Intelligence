@@ -11,6 +11,11 @@ export const login = async (username: string, password: string) => {
   return res.data;
 };
 
+export const demoLogin = async () => {
+  const res = await http.post("/auth/demo");
+  return res.data;
+};
+
 export const fetchMe = async () => {
   const res = await http.get("/auth/me");
   return res.data;

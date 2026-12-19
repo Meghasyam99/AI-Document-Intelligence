@@ -46,11 +46,11 @@ const BrandLogo: React.FC<Props> = ({ size = "md", showSubtitle = true }) => {
       </div>
       <div className="text-left leading-tight">
         <div className={`font-display font-bold tracking-tight text-white ${s.title}`}>
-          Astra<span className="text-cyan-300">RAG</span>
+          PrepDoc <span className="text-cyan-300">AI</span>
         </div>
         {showSubtitle && (
-          <div className={`font-mono uppercase tracking-[0.26em] text-slate-300 ${s.sub}`}>
-            Knowledge Studio
+          <div className={`font-mono uppercase tracking-[0.22em] text-slate-300 ${s.sub}`}>
+            Interview &amp; Study RAG
           </div>
         )}
       </div>

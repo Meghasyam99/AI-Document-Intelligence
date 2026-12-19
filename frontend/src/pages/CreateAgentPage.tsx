@@ -17,6 +17,33 @@ const defaultSettings: AgentSettingsType = {
 
 const providers = ["all", "google", "openai", "anthropic", "groq", "local"] as const;
 
+const fresherPresets = [
+  {
+    id: "resume-reviewer",
+    label: "Resume Reviewer",
+    name: "Resume Reviewer",
+    temperature: 0.2,
+    systemPrompt:
+      "You are an experienced technical recruiter reviewing a fresher's resume. Give actionable feedback, highlight missing impact or metrics, and answer strictly using the uploaded documents with citations.",
+  },
+  {
+    id: "study-tutor",
+    label: "Study Notes Tutor",
+    name: "Study Notes Tutor",
+    temperature: 0.2,
+    systemPrompt:
+      "You are a clear, patient computer science tutor. Explain concepts simply using only the uploaded study notes or PDFs, and cite the source page for key facts.",
+  },
+  {
+    id: "mock-interviewer",
+    label: "Mock Interviewer",
+    name: "Mock Interviewer",
+    temperature: 0.4,
+    systemPrompt:
+      "You are a technical interviewer conducting a fresher placement interview. Ask focused questions based on the uploaded project docs or resume, evaluate the user's answer, and suggest improvements.",
+  },
+];
+
 const CreateAgentPage: React.FC = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
@@ -161,6 +188,35 @@ const CreateAgentPage: React.FC = () => {
             <div>
               <h3 className="text-lg font-semibold text-slate-50">Model & API Key</h3>
               <p className="text-sm text-slate-300">Name your agent, pick a provider/model, add an API key.</p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-mono uppercase tracking-[0.2em] text-cyan-300">
+              Quick Fresher Presets
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {fresherPresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`btn-ghost text-xs ${
+                    name === preset.name
+                      ? "border-cyan-400/70 bg-cyan-500/15 text-cyan-200"
+                      : ""
+                  }`}
+                  onClick={() => {
+                    setName(preset.name);
+                    setSettings((prev) => ({
+                      ...prev,
+                      temperature: preset.temperature,
+                      systemPrompt: preset.systemPrompt,
+                    }));
+                  }}
+                >
+                  {preset.label}
+                </button>
+              ))}
             </div>
           </div>
 
