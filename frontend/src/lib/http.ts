@@ -4,6 +4,7 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").trim().replac
 
 export const http = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
 });
 
 export const setAuthToken = (token?: string) => {

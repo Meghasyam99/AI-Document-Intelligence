@@ -14,7 +14,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ("id", "username", "email", "password")
-        extra_kwargs = {"email": {"required": False}}
+        extra_kwargs = {"email": {"required": False, "allow_blank": True}}
 
     def validate_username(self, value):
         if User.objects.filter(username=value).exists():

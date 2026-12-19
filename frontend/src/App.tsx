@@ -138,6 +138,9 @@ const App: React.FC = () => {
   }, []);
 
   const handleAuthenticated = async (tokens: Tokens) => {
+    if (!tokens?.access) {
+      throw new Error("Backend API did not return an access token. Check that VITE_API_BASE_URL points to your Django backend.");
+    }
     localStorage.setItem("token", tokens.access);
     if (tokens.refresh) localStorage.setItem("refreshToken", tokens.refresh);
     setAuthToken(tokens.access);

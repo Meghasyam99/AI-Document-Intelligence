@@ -16,10 +16,15 @@ const RegisterPage: React.FC<Props> = ({ onAuthenticated, onSwitch }) => {
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
+    const cleanUsername = username.trim();
+    if (!cleanUsername || !password) {
+      setError("Please enter both a username and a password.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
-      const res = await register(username, password, email || undefined);
+      const res = await register(cleanUsername, password, email.trim() || undefined);
       await onAuthenticated({ access: res.access, refresh: res.refresh });
     } catch (err: any) {
       setError(extractError(err));
