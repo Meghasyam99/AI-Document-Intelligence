@@ -1,5 +1,8 @@
 # PrepDoc AI — Interview & Study RAG Assistant (Django + React + Tailwind)
 
+**Live Demo:** https://frontend-nine-beta-66.vercel.app/login  
+*(Click **"Try Live Demo (No Sign-Up)"** on the login page to test immediately. Note: the free-tier Render backend may take ~30–50 seconds to wake up on the first request.)*
+
 Full-stack Retrieval-Augmented Generation (RAG) web application built with Django REST Framework, LangChain, FAISS, and React (TypeScript + Tailwind CSS). Upload resumes, study notes, or project PDFs/DOCX/TXT files and chat with grounded, page-cited answers.
 
 ## Features
