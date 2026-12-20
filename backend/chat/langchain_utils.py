@@ -1,4 +1,6 @@
+import hashlib
 import os
+import re
 import shutil
 from collections import OrderedDict
 from functools import lru_cache
@@ -6,10 +8,12 @@ from operator import itemgetter
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
 from django.conf import settings
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -66,14 +70,49 @@ def load_documents(file_paths: List[Path]):
     return documents
 
 
+class LightweightHashEmbeddings(Embeddings):
+    """Low-memory deterministic embeddings using signed token/bigram hashing.
+
+    Avoids loading PyTorch/SentenceTransformers so the backend runs comfortably
+    within 512 MB RAM containers (e.g. Render free tier).
+    """
+
+    def __init__(self, dims: int = 384) -> None:
+        self.dims = dims
+
+    def _embed_text(self, text: str) -> List[float]:
+        vec = np.zeros(self.dims, dtype=np.float32)
+        tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+        if not tokens:
+            return vec.tolist()
+        features = list(tokens) + [f"{tokens[i]}_{tokens[i + 1]}" for i in range(len(tokens) - 1)]
+        for feat in features:
+            digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=8).digest()
+            idx = int.from_bytes(digest[:4], "little") % self.dims
+            sign = 1.0 if (digest[4] & 1) == 0 else -1.0
+            vec[idx] += sign
+        norm = float(np.linalg.norm(vec))
+        if norm > 0:
+            vec /= norm
+        return vec.tolist()
+
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        return [self._embed_text(t) for t in texts]
+
+    def embed_query(self, text: str) -> List[float]:
+        return self._embed_text(text)
+
+
 @lru_cache(maxsize=2)
 def get_embeddings(model_hint: Optional[str] = None):
-    """Return cached HuggingFace embeddings instance."""
-    from langchain_community.embeddings import HuggingFaceEmbeddings
+    """Return cached embeddings instance (lightweight by default for low-RAM hosts)."""
+    if os.environ.get("USE_SENTENCE_TRANSFORMERS", "").strip().lower() == "true":
+        from langchain_community.embeddings import HuggingFaceEmbeddings
 
-    return HuggingFaceEmbeddings(
-        model_name=model_hint or "sentence-transformers/all-MiniLM-L6-v2"
-    )
+        return HuggingFaceEmbeddings(
+            model_name=model_hint or "sentence-transformers/all-MiniLM-L6-v2"
+        )
+    return LightweightHashEmbeddings(dims=384)
 
 
 def invalidate_vectorstore_cache(store_path: Path) -> None:
